@@ -1,3 +1,5 @@
+import { motion } from "framer-motion";
+
 export default function ReportDisplay({ report, loading }) {
   // 1. Loading State (Professional Skeleton)
   if (loading) {
@@ -37,8 +39,14 @@ export default function ReportDisplay({ report, loading }) {
     );
   }
 
-  const { isDiabetic, status, severity, confidence, reasoning, suggestions } =
-    report;
+  const {
+    isDiabetic,
+    status,
+    severity,
+    confidence,
+    reasoning = [],
+    suggestions = [],
+  } = report;
 
   // 3. Professional Severity Theme Mapping
   const severityConfig = {
@@ -78,16 +86,31 @@ export default function ReportDisplay({ report, loading }) {
 
   const style = severityConfig[severity] || severityConfig.Normal;
 
+  const containerVariants = {
+    hidden: { opacity: 0 },
+    visible: {
+      opacity: 1,
+      transition: { staggerChildren: 0.1 },
+    },
+  };
+
+  const itemVariants = {
+    hidden: { opacity: 0, x: -10 },
+    visible: { opacity: 1, x: 0 },
+  };
+
   return (
     <div className="bg-white rounded-3xl shadow-xl shadow-slate-200/50 border border-slate-200 overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-500">
       {/* Header Section */}
       <div className={`p-8 ${style.bg} border-b border-slate-100`}>
         <div className="flex justify-between items-start mb-4">
-          <div
+          <motion.div
+            initial={{ scale: 0.8, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
             className={`px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest ${style.accent} border border-white/50`}
           >
             {style.label}
-          </div>
+          </motion.div>
           <div className="text-right">
             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">
               Model Confidence
@@ -98,13 +121,18 @@ export default function ReportDisplay({ report, loading }) {
           </div>
         </div>
 
-        <h2 className="text-4xl font-black text-slate-900 leading-tight">
+        <motion.h2
+          initial={{ y: 10, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ delay: 0.2 }}
+          className="text-4xl font-black text-slate-900 leading-tight"
+        >
           {severity === "Critical" && status === "Negative"
             ? "Hypoglycemia Alert"
             : status === "Positive"
               ? "Diabetes Positive"
               : "Diabetes Negative"}
-        </h2>
+        </motion.h2>
         <p className={`text-sm mt-2 font-medium ${style.text}`}>
           Clinical Assessment Status: {severity}
         </p>
@@ -116,11 +144,17 @@ export default function ReportDisplay({ report, loading }) {
           <h3 className="text-xs font-bold text-slate-400 uppercase tracking-[0.2em] mb-4">
             Clinical Reasoning
           </h3>
-          <div className="space-y-3">
+          <motion.div
+            variants={containerVariants}
+            initial="hidden"
+            animate="visible"
+            className="space-y-3"
+          >
             {reasoning.map((item, i) => (
-              <div
+              <motion.div
                 key={i}
-                className="flex items-start gap-4 p-4 bg-slate-50 rounded-2xl border border-slate-100"
+                variants={itemVariants}
+                className="flex items-start gap-4 p-4 bg-slate-50 rounded-2xl border border-slate-100 group hover:border-blue-200 transition-colors"
               >
                 <span
                   className={`shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold ${style.iconColor}`}
@@ -128,9 +162,9 @@ export default function ReportDisplay({ report, loading }) {
                   {i + 1}
                 </span>
                 <p className="text-slate-700 text-sm leading-relaxed">{item}</p>
-              </div>
+              </motion.div>
             ))}
-          </div>
+          </motion.div>
         </section>
 
         {/* Suggestions Section */}
@@ -138,25 +172,31 @@ export default function ReportDisplay({ report, loading }) {
           <h3 className="text-xs font-bold text-slate-400 uppercase tracking-[0.2em] mb-4">
             Professional Roadmap
           </h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <motion.div
+            variants={containerVariants}
+            initial="hidden"
+            animate="visible"
+            className="grid grid-cols-1 md:grid-cols-2 gap-3"
+          >
             {suggestions.map((item, i) => (
-              <div
+              <motion.div
                 key={i}
-                className="flex items-center gap-3 p-3 bg-white border border-slate-100 rounded-xl shadow-sm hover:border-blue-200 transition-colors"
+                variants={itemVariants}
+                className="flex items-center gap-3 p-3 bg-white border border-slate-100 rounded-xl shadow-sm hover:border-blue-200 transition-all hover:shadow-md cursor-default"
               >
                 <div className="w-1.5 h-1.5 rounded-full bg-blue-400" />
                 <p className="text-slate-600 text-[11px] font-semibold leading-tight">
                   {item}
                 </p>
-              </div>
+              </motion.div>
             ))}
-          </div>
+          </motion.div>
         </section>
 
         {/* Footer Disclaimer */}
         <div className="pt-6 border-t border-slate-100">
           <p className="text-[10px] text-slate-400 text-center leading-relaxed font-medium">
-            HR Software Co. Diagnostic Terminal • Generated on{" "}
+            GlucoAI Diagnostic Terminal • Generated on{" "}
             {new Date().toLocaleDateString()} <br />
             This report is a screening tool and does not constitute a final
             medical diagnosis.

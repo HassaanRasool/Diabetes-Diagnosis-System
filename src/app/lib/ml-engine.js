@@ -1,5 +1,7 @@
 export const analyzeDiabetes = (data) => {
-  // 1. Model Parameters (Extracted from Logistic Regression on diabetes.csv)
+  // -------------------------------
+  // 1. Model Parameters
+  // -------------------------------
   const weights = {
     preg: 0.4138,
     glu: 1.134,
@@ -10,7 +12,9 @@ export const analyzeDiabetes = (data) => {
     dpf: 0.2867,
     age: 0.1534,
   };
+
   const intercept = -0.8577;
+
   const means = {
     preg: 3.84,
     glu: 121.65,
@@ -21,6 +25,7 @@ export const analyzeDiabetes = (data) => {
     dpf: 0.47,
     age: 33.24,
   };
+
   const stds = {
     preg: 3.36,
     glu: 30.41,
@@ -32,91 +37,143 @@ export const analyzeDiabetes = (data) => {
     age: 11.75,
   };
 
-  // 2. Statistical Probability Calculation
+  // -------------------------------
+  // 2. Statistical Model
+  // -------------------------------
   let z = intercept;
-  for (let key in weights) {
-    const standardizedValue = (data[key] - means[key]) / stds[key];
-    z += weights[key] * standardizedValue;
-  }
-  const probability = 1 / (1 + Math.exp(-z));
-  const statsConfidence = Math.round(probability * 100);
 
-  // 3. Clinical Rule Engine & Reasoning
+  for (let key in weights) {
+    const standardized = (data[key] - means[key]) / stds[key];
+    z += weights[key] * standardized;
+  }
+
+  const probability = 1 / (1 + Math.exp(-z));
+  const confidence = Math.round(probability * 100);
+
+  // -------------------------------
+  // 3. Clinical Rule Engine
+  // -------------------------------
   let reasoning = [];
   let suggestions = [];
-  let status = "Negative"; // Default
-  let severity = "Normal"; // Normal, Warning, Critical
+  let flags = [];
 
-  // --- GLUCOSE LOGIC (The primary driver) ---
+  let status = "Negative";
+  let severityScore = 0; // numeric for priority
+
+  const setSeverity = (level, score) => {
+    if (score > severityScore) {
+      severityScore = score;
+      severity = level;
+    }
+  };
+
+  let severity = "Normal";
+
+  // -------------------------------
+  // GLUCOSE
+  // -------------------------------
   if (data.glu >= 200) {
     status = "Positive";
-    severity = "Critical";
-    reasoning.push(
-      "CRITICAL: Random Glucose ≥200 mg/dL indicates severe Hyperglycemia.",
-    );
-    suggestions.push(
-      "Emergency medical evaluation required to prevent Ketoacidosis (DKA).",
-    );
+    setSeverity("Critical", 4);
+    flags.push("SEVERE_HYPERGLYCEMIA");
+    reasoning.push("Glucose ≥200 mg/dL indicates severe hyperglycemia.");
+    suggestions.push("Seek immediate emergency medical care.");
   } else if (data.glu >= 126) {
     status = "Positive";
-    severity = "High";
-    reasoning.push(
-      "High Risk: Fasting Glucose ≥126 mg/dL meets ADA criteria for Diabetes.",
-    );
+    setSeverity("High", 3);
+    flags.push("DIABETIC_RANGE");
+    reasoning.push("Glucose ≥126 mg/dL meets diabetes diagnostic threshold.");
   } else if (data.glu >= 100) {
-    severity = "Warning";
-    reasoning.push(
-      "Prediabetes Alert: Glucose between 100-125 mg/dL suggests impaired fasting glucose.",
-    );
-    suggestions.push("Adopt a low-glycemic diet and re-test A1C in 3 months.");
+    setSeverity("Warning", 2);
+    flags.push("PREDIABETES");
+    reasoning.push("Glucose 100–125 mg/dL indicates prediabetes.");
+    suggestions.push("Reduce sugar intake and monitor glucose regularly.");
   } else if (data.glu < 70) {
-    severity = "Critical";
-    reasoning.push(
-      "EMERGENCY: Hypoglycemia detected (Glucose <70 mg/dL). Risk of fainting or coma.",
-    );
-    suggestions.push(
-      "Consume 15g of fast-acting carbs (juice/glucose tabs) immediately.",
-    );
+    setSeverity("Critical", 4);
+    flags.push("HYPOGLYCEMIA");
+    reasoning.push("Glucose <70 mg/dL indicates hypoglycemia.");
+    suggestions.push("Apply 15g glucose rule and recheck in 15 minutes.");
   }
 
-  // --- BMI & LIFESTYLE LOGIC ---
+  // -------------------------------
+  // BLOOD PRESSURE
+  // -------------------------------
+  if (data.bp >= 90) {
+    setSeverity("High", 3);
+    flags.push("HYPERTENSION_STAGE_2");
+    reasoning.push("Diastolic BP ≥90 mmHg (Hypertension Stage 2).");
+    suggestions.push("Consult physician for cardiovascular evaluation.");
+  } else if (data.bp >= 80) {
+    setSeverity("Warning", 2);
+    flags.push("HYPERTENSION_STAGE_1");
+    reasoning.push("Diastolic BP 80–89 mmHg (Elevated).");
+  } else if (data.bp < 60 && data.bp > 0) {
+    setSeverity("Warning", 2);
+    flags.push("HYPOTENSION");
+    reasoning.push("Low BP may cause dizziness or fatigue.");
+  }
+
+  // -------------------------------
+  // BMI
+  // -------------------------------
   if (data.bmi >= 30) {
-    reasoning.push(
-      `Obesity Factor: BMI of ${data.bmi} is a significant driver for insulin resistance.`,
-    );
-    suggestions.push(
-      "Weight management program recommended (target 7% weight loss).",
-    );
+    flags.push("OBESITY");
+    reasoning.push("BMI ≥30 indicates obesity (metabolic risk factor).");
+    suggestions.push("Adopt structured weight management plan.");
+  } else if (data.bmi < 18.5 && data.bmi > 0) {
+    flags.push("UNDERWEIGHT");
+    reasoning.push("BMI <18.5 may indicate nutritional deficiency.");
   }
 
-  // --- MODEL VS CLINICAL CONSISTENCY ---
-  const modelPredictsDiabetic = probability > 0.5;
-
-  // If the model and clinical rules disagree, we explain why
-  if (modelPredictsDiabetic && data.glu < 100) {
-    reasoning.push(
-      "Note: Statistical markers (BMI/Age/Genetics) suggest high lifetime risk despite currently normal glucose.",
-    );
+  // -------------------------------
+  // AGE / CONTEXT
+  // -------------------------------
+  if (data.age > 45 && data.glu >= 100) {
+    flags.push("AGE_RISK");
+    reasoning.push("Age >45 increases metabolic risk.");
   }
 
-  // 4. Final Recommendations based on status
-  if (status === "Positive") {
-    suggestions.unshift(
-      "Consult an endocrinologist for comprehensive diagnostic testing (A1C/OGTT).",
-    );
-  } else {
-    suggestions.push(
-      "Maintain a balanced diet and 150 min of weekly exercise.",
-    );
+  if (data.preg > 5) {
+    flags.push("GESTATIONAL_HISTORY");
+    reasoning.push("High pregnancy count linked to elevated T2D risk.");
   }
 
+  // -------------------------------
+  // FINAL DECISION
+  // -------------------------------
+  const modelPositive = probability > 0.5;
+
+  const isDiabetic =
+    status === "Positive" || (modelPositive && data.glu >= 100);
+
+  // -------------------------------
+  // DEFAULT SUGGESTIONS
+  // -------------------------------
+  suggestions.push(
+    "Maintain at least 150 minutes of moderate aerobic activity weekly.",
+  );
+
+  // Remove duplicates
+  suggestions = [...new Set(suggestions)];
+
+  // -------------------------------
+  // FINAL OUTPUT
+  // -------------------------------
   return {
-    isDiabetic:
-      status === "Positive" || (modelPredictsDiabetic && severity !== "Normal"),
+    isDiabetic,
     status,
     severity,
-    confidence: `${statsConfidence}%`,
+    confidence: `${confidence}%`,
+    probability: Number(probability.toFixed(4)),
+
     reasoning,
-    suggestions: [...new Set(suggestions)], // Remove duplicates
+    suggestions,
+
+    flags, // 🔥 useful for UI badges / PDF highlighting
+
+    summary: {
+      riskLevel: severity,
+      keyConcern: reasoning[0] || "No major abnormalities detected",
+    },
   };
 };

@@ -4,8 +4,9 @@ export default function HomePage() {
   return (
     <main className="flex flex-col items-center justify-center min-h-[80vh] px-6 text-center">
       <div className="max-w-2xl">
+        <img src="/logo.jpeg" alt="GlucoAI Logo" className="w-20 h-20 rounded-2xl shadow-xl border border-slate-100 mx-auto mb-8" />
         <h1 className="text-5xl font-black mb-6 leading-tight">
-          Intelligent Diabetes <br />{" "}
+          GlucoAI: Intelligent Health <br />{" "}
           <span className="text-blue-600">Screening System</span>
         </h1>
         <p className="text-lg text-slate-600 mb-8">

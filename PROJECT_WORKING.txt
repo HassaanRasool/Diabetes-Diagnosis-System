@@ -1,0 +1,36 @@
+# GlucoAI Diagnostic System: How It Works
+
+GlucoAI is an intelligent health screening tool designed to predict type 2 diabetes risk based on clinical biomarkers.
+
+## Workflow Steps:
+
+### 1. Data Capture
+The user inputs patient vitals (Biomarkers) into the 'Diagnostic Terminal'.
+Key inputs include:
+- Glucose (Fasting Plasma)
+- BMI (Body Mass Index)
+- Blood Pressure
+- Insulin Levels
+- Age & Pedigree Function (Genetic factors)
+
+### 2. Clinical Validation (API Layer)
+The system performs real-time validation to ensure clinical relevance.
+- Inputs are checked against medically valid ranges (e.g., Glucose 10-600 mg/dL).
+- Sanitized data is passed to the prediction engine.
+
+### 3. AI Analysis (ML Engine)
+The system uses a Logistic Regression (LR) model trained on the Pima Indians Diabetes Dataset.
+- **Statistical Correlation**: Calculates a probability score based on weighted biomarkers.
+- **Rule-Based Override**: Implements ADA 2024 thresholds (e.g., if Glucose ≥ 126 mg/dL, it triggers a high-risk warning regardless of model probability).
+
+### 4. Report Generation
+A comprehensive clinical report is generated featuring:
+- **Clinical Reasoning**: Step-by-step logic used for the diagnosis.
+- **Confidence Rating**: The statistical certainty of the model's prediction.
+- **Professional Roadmap**: Recommended interventions (Exercise, Diet, Clinical Referral).
+
+### 5. Secure Export
+Users can export the generated report as a clinical PDF for healthcare documentation.
+
+---
+GlucoAI Diagnostic System V1.0 - Built for Clinical Research & Screening.

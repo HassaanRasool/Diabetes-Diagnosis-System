@@ -2,74 +2,120 @@ import { NextResponse } from "next/server";
 import { analyzeDiabetes } from "@/app/lib/ml-engine";
 
 /**
- * Professional API Route for Diabetes Diagnosis
- * Implements strict type checking and range validation for clinical safety.
+ * Clinical Validation Schema
+ */
+const VALIDATION_SCHEMA = {
+  glu: { min: 10, max: 600, label: "Glucose" },
+  bmi: { min: 5, max: 100, label: "BMI" },
+  age: { min: 1, max: 125, label: "Age" },
+  bp: { min: 20, max: 300, label: "Blood Pressure" },
+  preg: { min: 0, max: 25, label: "Pregnancies" },
+  st: { min: 0, max: 120, label: "Skin Thickness" },
+  ins: { min: 0, max: 1000, label: "Insulin" },
+  dpf: { min: 0, max: 5, label: "Diabetes Pedigree Function" },
+};
+
+/**
+ * Utility: Validate and sanitize input
+ */
+function validateInput(body) {
+  const cleaned = {};
+  const errors = [];
+
+  for (const field in VALIDATION_SCHEMA) {
+    const { min, max, label } = VALIDATION_SCHEMA[field];
+    const rawValue = body[field];
+
+    // Missing field
+    if (rawValue === undefined || rawValue === null || rawValue === "") {
+      errors.push(`${label} is required`);
+      continue;
+    }
+
+    const num = Number(rawValue);
+
+    // Invalid number
+    if (!Number.isFinite(num)) {
+      errors.push(`${label} must be a valid number`);
+      continue;
+    }
+
+    // Range validation
+    if (num < min || num > max) {
+      errors.push(`${label} must be between ${min} and ${max}`);
+      continue;
+    }
+
+    cleaned[field] = num;
+  }
+
+  return { cleaned, errors };
+}
+
+/**
+ * API Route Handler
  */
 export async function POST(request) {
   try {
     const body = await request.json();
 
-    // 1. Define required fields and their valid physical ranges
-    const validationSchema = {
-      glu: { min: 10, max: 600 },
-      bmi: { min: 5, max: 100 },
-      age: { min: 1, max: 125 },
-      bp: { min: 20, max: 300 },
-      preg: { min: 0, max: 25 },
-      st: { min: 0, max: 120 },
-      ins: { min: 0, max: 1000 },
-      dpf: { min: 0, max: 5 },
-    };
+    // 1. Validate Input
+    const { cleaned, errors } = validateInput(body);
 
-    const cleanData = {};
-
-    // 2. Perform Type Checking and Sanitization
-    for (const field in validationSchema) {
-      const value = body[field];
-      const { min, max } = validationSchema[field];
-
-      // Check if missing
-      if (value === undefined || value === null || value === "") {
-        return NextResponse.json(
-          { error: `Missing required clinical biomarker: ${field}` },
-          { status: 400 },
-        );
-      }
-
-      const numValue = Number(value);
-
-      // Check for non-numeric data or physically impossible values
-      if (isNaN(numValue) || numValue < min || numValue > max) {
-        return NextResponse.json(
-          {
-            error: `Invalid value for ${field}. Must be a number between ${min} and ${max}.`,
-          },
-          { status: 400 },
-        );
-      }
-
-      cleanData[field] = numValue;
+    if (errors.length > 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Validation Error",
+          details: errors,
+        },
+        { status: 400 },
+      );
     }
 
-    // 3. Execute Analysis through the Hybrid Engine
-    // (Statistical Model + Clinical ADA Guidelines)
-    const diagnosticReport = analyzeDiabetes(cleanData);
+    // 2. Run Diagnostic Engine
+    let diagnosticReport;
+    try {
+      diagnosticReport = analyzeDiabetes(cleaned);
+    } catch (engineError) {
+      console.error("ML Engine Error:", engineError);
 
-    // 4. Return the structured medical report
-    return NextResponse.json(diagnosticReport, {
-      status: 200,
-      headers: {
-        "Content-Type": "application/json",
-        "Cache-Control": "no-store, max-age=0", // Clinical data should not be cached
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Analysis Failure",
+          details: "Unable to process clinical data at this time.",
+        },
+        { status: 500 },
+      );
+    }
+
+    // 3. Return Response
+    return NextResponse.json(
+      {
+        success: true,
+        data: diagnosticReport,
+        meta: {
+          timestamp: new Date().toISOString(),
+          version: "1.0.0",
+        },
       },
-    });
+      {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+        },
+      },
+    );
   } catch (error) {
-    console.error("Diagnostic API Error Log:", error);
+    console.error("API Fatal Error:", error);
 
     return NextResponse.json(
       {
-        error: "Internal Processing Error",
-        details: "The diagnostic engine encountered an unexpected error.",
+        success: false,
+        error: "Internal Server Error",
+        details: "Unexpected system failure.",
       },
       { status: 500 },
     );

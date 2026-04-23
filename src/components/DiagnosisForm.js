@@ -1,3 +1,4 @@
+import { motion } from "framer-motion";
 import {
   Activity,
   User,
@@ -77,9 +78,27 @@ export default function DiagnosisForm({ onSubmit, isLoading }) {
     },
   ];
 
+  const containerVariants = {
+    hidden: { opacity: 0 },
+    visible: {
+      opacity: 1,
+      transition: {
+        staggerChildren: 0.05,
+      },
+    },
+  };
+
+  const itemVariants = {
+    hidden: { opacity: 0, y: 10 },
+    visible: { opacity: 1, y: 0 },
+  };
+
   return (
-    <div className="bg-white p-8 rounded-[2.5rem] shadow-2xl shadow-slate-200/50 border border-slate-100 relative overflow-hidden">
-      {/* Decorative background element for HR Software Co. branding */}
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="bg-white p-8 rounded-[2.5rem] shadow-2xl shadow-slate-200/50 border border-slate-100 relative overflow-hidden"
+    >
       <div className="absolute top-0 right-0 w-32 h-32 bg-blue-50 rounded-full -mr-16 -mt-16 opacity-50 pointer-events-none" />
 
       <div className="relative z-10">
@@ -94,7 +113,6 @@ export default function DiagnosisForm({ onSubmit, isLoading }) {
           onSubmit={(e) => {
             e.preventDefault();
             const d = Object.fromEntries(new FormData(e.target));
-            // Convert strings to Numbers for the ML Engine
             onSubmit(
               Object.keys(d).reduce(
                 (a, k) => ({ ...a, [k]: Number(d[k]) }),
@@ -102,11 +120,16 @@ export default function DiagnosisForm({ onSubmit, isLoading }) {
               ),
             );
           }}
-          className="space-y-5"
+          className="space-y-6"
         >
-          <div className="grid grid-cols-2 gap-x-4 gap-y-5">
+          <motion.div
+            variants={containerVariants}
+            initial="hidden"
+            animate="visible"
+            className="grid grid-cols-2 gap-x-4 gap-y-5"
+          >
             {fields.map((f) => (
-              <div key={f.name} className="group">
+              <motion.div key={f.name} variants={itemVariants} className="group">
                 <label className="flex items-center gap-1.5 text-[10px] font-black text-slate-400 uppercase mb-1.5 ml-1 tracking-widest transition-colors group-focus-within:text-blue-600">
                   {f.icon}
                   {f.label}
@@ -123,13 +146,15 @@ export default function DiagnosisForm({ onSubmit, isLoading }) {
                     placeholder={f.hint}
                   />
                 </div>
-              </div>
+              </motion.div>
             ))}
-          </div>
+          </motion.div>
 
-          <button
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
             disabled={isLoading}
-            className="group w-full bg-slate-900 hover:bg-blue-600 text-white py-4 rounded-2xl font-bold transition-all transform active:scale-[0.98] disabled:opacity-50 shadow-xl shadow-slate-200 flex items-center justify-center gap-2"
+            className="group w-full bg-slate-900 hover:bg-blue-600 text-white py-4 rounded-2xl font-bold transition-all disabled:opacity-50 shadow-xl shadow-slate-200 flex items-center justify-center gap-2"
           >
             {isLoading ? (
               <>
@@ -139,13 +164,14 @@ export default function DiagnosisForm({ onSubmit, isLoading }) {
             ) : (
               "Generate Clinical Analysis"
             )}
-          </button>
+          </motion.button>
         </form>
 
         <p className="mt-4 text-[9px] text-center text-slate-400 font-medium italic">
-          Data is processed locally using the HR-LR Prediction Engine.
+          Data is processed locally using the GlucoAI Prediction Engine.
         </p>
       </div>
-    </div>
+    </motion.div>
   );
 }
+
